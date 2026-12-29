@@ -8,6 +8,7 @@ import { Popover } from "radix-ui"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { SessionUser } from "../types"
+import { checkUserSelection, NEUTRAL_PICKER_CLASS } from "../utils/userSelection"
 import { UserMultiSelect } from "./user-multi-select"
 
 type UserFilterProps = {
@@ -29,17 +30,7 @@ export function UserFilter({ id, users, loading, value, onApply, max, className 
 
   // No filter means everyone, so everyone shows as checked
   const selected = draft ?? (value.length > 0 ? value : users.map((user) => user.id))
-  const selectedSet = new Set(selected)
-  const everyone = users.length > 0 && users.every((user) => selectedSet.has(user.id))
-
-  const problem =
-    loading || users.length === 0
-      ? null
-      : selected.length === 0
-        ? "Select at least one user."
-        : !everyone && selected.length > max
-          ? `Select up to ${max} users, or select all.`
-          : null
+  const { everyone, problem } = checkUserSelection(users, selected, max)
 
   const label =
     value.length === 0
@@ -92,13 +83,12 @@ export function UserFilter({ id, users, loading, value, onApply, max, className 
               onChange={setDraft}
               loading={loading}
               maxHeight={220}
-              // Checked is the normal state here, so keep the shared picker's red out of it
-              className="[&_[data-slot=checkbox][data-state=checked]]:border-foreground [&_[data-slot=checkbox][data-state=checked]]:bg-foreground [&_[data-slot=checkbox][data-state=checked]]:text-background [&_label]:bg-transparent [&_label:hover]:bg-muted/50"
+              className={NEUTRAL_PICKER_CLASS}
             />
           </div>
           <div className="flex shrink-0 items-center gap-2 border-t p-3">
             <p className="mr-auto text-xs text-destructive" aria-live="polite">
-              {problem}
+              {!loading && problem}
             </p>
             <Button variant="ghost" size="lg" onClick={() => handleOpenChange(false)}>
               Cancel

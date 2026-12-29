@@ -26,7 +26,7 @@ No new npm packages — `package.json` / lock files are unchanged. Everything us
 |---|---|
 | `/work-sessions/my-day`, `/work-sessions/history` | any logged-in user |
 | `/work-sessions/admin/sessions` | `admin` role or `view all work sessions` |
-| `/work-sessions/admin/reports` | `admin` role or `view work session reports` |
+| `/work-sessions/admin/reports` | `admin` role or `view work session reports` (Download button also needs `export work session reports`; project filter needs `view projects`) |
 | `/work-sessions/admin/ratings` | `admin` role or `rate work sessions` (export button also needs `export work session reports`) |
 
 The sidebar hides entries the user cannot access; direct URLs redirect to the dashboard.
@@ -90,7 +90,7 @@ If you change any `VITE_*` value later, **rebuild** — editing the env file on 
 2. My Day → **Start my day** → add an item (optionally link an assigned task) → drag to reorder → **End of day review** → set outcomes → **Confirm day** → page becomes read-only.
 3. Log in as an admin: sidebar also shows **All Sessions, Reports, Monthly Ratings**.
 4. All Sessions: badge shows **Live** (green). If it shows **Offline**, real-time is not reaching the browser — check `VITE_REVERB_*` and the websocket proxy (devtools → Network → WS). The table and Refresh still work.
-5. Reports (needs the back-end's `feature/work-session-report-details`): the current month loads by itself → **People** shows Needs attention and everyone by name; click a name → the pop-up lists each day, item and reason; **Unfinished work** filters by Partial / Not done.
+5. Reports (needs the back-end `main` that includes `GET /reports/export-csv`): the current month loads by itself → **People** shows Needs attention and everyone by name; click a name → the pop-up lists each day, item and reason; **Unfinished work** filters by result, priority and project; **Download** saves the items CSV (a pop-up asks which users, then **Apply**) and the people summary CSV. Open a CSV in Excel and check that Arabic text is readable.
 6. Monthly Ratings: save a score → refresh → it persists; **Average** tab returns per-user and overall averages, and its **Export PDF** button downloads a `.zip`.
 7. Browser console has no errors on these pages.
 
