@@ -1,9 +1,7 @@
 // src/app/work-sessions/components/per-user-report-table.tsx
-// Per-user breakdown for the overview report, sorted by completion % (desc).
+// Everyone in the report, by name. Clicking a name opens that person's report.
 
-import { useMemo } from "react"
-import { Trophy, Users } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AlertTriangle, ChevronRight, Users } from "lucide-react"
 import {
   Table,
   TableBody,
@@ -12,94 +10,104 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import type { PerUserReportRow } from "../types"
-import { formatWorkDate, minutesToHuman } from "../utils/format"
-import { CompletionBadge } from "./completion-badge"
+import { cn } from "@/lib/utils"
+import type { PerUserReportRow, ReportUser } from "../types"
+import { ATTENTION_TEXT, formatWorkDate, minutesToHuman } from "../utils/format"
 import { EmptyState } from "./empty-state"
+import { OutcomeBar } from "./outcome-bar"
+import { PersonButton } from "./person-button"
 
-// Two initials from a full name ("John Doe" → "JD")
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2)
+/** A person plus their numbers; `stats` is null when none of their days are counted */
+export interface ReportPerson extends ReportUser {
+  stats: PerUserReportRow | null
+  unconfirmed_days_count: number
 }
 
-// Completion desc; users without items (null) sink to the bottom
-function byCompletionDesc(a: PerUserReportRow, b: PerUserReportRow) {
-  if (a.completion_pct === null && b.completion_pct === null) return 0
-  if (a.completion_pct === null) return 1
-  if (b.completion_pct === null) return -1
-  return b.completion_pct - a.completion_pct
+type PerUserReportTableProps = {
+  people: ReportPerson[]
+  onSelectUser: (userId: number) => void
 }
 
-export function PerUserReportTable({ rows }: { rows: PerUserReportRow[] }) {
-  const sorted = useMemo(() => [...rows].sort(byCompletionDesc), [rows])
+/** A number that turns into a warning above 0 */
+function WarningCell({ value }: { value: number }) {
+  return (
+    <TableCell className={cn("text-right tabular-nums", value > 0 && cn("font-semibold", ATTENTION_TEXT))}>
+      <span className="inline-flex items-center gap-1">
+        {value > 0 && <AlertTriangle className="size-3.5" aria-hidden="true" />}
+        {value}
+      </span>
+    </TableCell>
+  )
+}
 
-  if (sorted.length === 0) {
-    return (
-      <EmptyState
-        icon={Users}
-        title="No user activity"
-        description="Nobody logged a work session in the selected period."
-      />
-    )
+export function PerUserReportTable({ people, onSelectUser }: PerUserReportTableProps) {
+  if (people.length === 0) {
+    return <EmptyState icon={Users} title="Nobody to show" description="No users match these filters." />
   }
 
   return (
-    <div className="w-full overflow-x-auto rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-10">#</TableHead>
-            <TableHead className="min-w-[180px]">User</TableHead>
-            <TableHead className="text-right">Sessions</TableHead>
-            <TableHead className="text-right">Items</TableHead>
-            <TableHead className="text-right text-emerald-700 dark:text-emerald-400">Done</TableHead>
-            <TableHead className="text-right text-amber-700 dark:text-amber-400">Partial</TableHead>
-            <TableHead className="text-right text-red-700 dark:text-red-400">Not done</TableHead>
-            <TableHead className="hidden text-right md:table-cell">Est. hours</TableHead>
-            <TableHead>Completion</TableHead>
-            <TableHead className="hidden lg:table-cell">Last date</TableHead>
+    <Table className="text-sm">
+      <TableHeader>
+        <TableRow>
+          <TableHead className="min-w-[180px] pl-5">Name</TableHead>
+          <TableHead className="text-right">Completion</TableHead>
+          <TableHead className="min-w-[230px] pl-6">Items by result</TableHead>
+          <TableHead className="text-right">Days</TableHead>
+          <TableHead className="text-right whitespace-normal">Carried over</TableHead>
+          <TableHead className="text-right whitespace-normal">Important unfinished</TableHead>
+          <TableHead className="text-right whitespace-normal">Unconfirmed days</TableHead>
+          <TableHead className="text-right">Est. hours</TableHead>
+          <TableHead className="pl-4">Last day</TableHead>
+          <TableHead className="w-10 pr-5">
+            <span className="sr-only">Open report</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {people.map(({ stats, ...person }) => (
+          // The whole row is a mouse target; the name is the button for keyboards
+          <TableRow
+            key={person.user_id}
+            className="group/row cursor-pointer"
+            onClick={() => onSelectUser(person.user_id)}
+          >
+            <TableCell className="py-3 pl-5">
+              <PersonButton
+                name={person.user_name}
+                avatarUrl={person.avatar_url}
+                onClick={() => onSelectUser(person.user_id)}
+              />
+            </TableCell>
+            {stats ? (
+              <>
+                <TableCell className="text-right text-base font-semibold tabular-nums">
+                  {stats.completion_pct === null ? "–" : `${Math.round(stats.completion_pct)}%`}
+                </TableCell>
+                <TableCell className="px-6 py-3">
+                  <OutcomeBar counts={stats} />
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{stats.sessions_count}</TableCell>
+                <TableCell className="text-right tabular-nums">{stats.carried_over_count}</TableCell>
+                <WarningCell value={stats.high_priority_unfinished} />
+              </>
+            ) : (
+              <TableCell colSpan={5} className="pl-6 text-muted-foreground">
+                No counted days in these dates
+              </TableCell>
+            )}
+            <WarningCell value={person.unconfirmed_days_count} />
+            <TableCell className="text-right tabular-nums">
+              {stats ? minutesToHuman(stats.estimated_minutes_total) : null}
+            </TableCell>
+            <TableCell className="pl-4 whitespace-nowrap text-muted-foreground">
+              {stats?.last_work_date ? formatWorkDate(stats.last_work_date) : null}
+            </TableCell>
+            <TableCell className="pr-5">
+              <ChevronRight className="size-4 text-muted-foreground transition-colors group-hover/row:text-foreground" />
+            </TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {sorted.map((row, i) => (
-            <TableRow key={row.user_id}>
-              <TableCell className="font-mono text-xs text-muted-foreground">{i + 1}</TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <Avatar className="size-7">
-                    <AvatarImage src={row.avatar_url ?? undefined} alt={row.user_name} />
-                    <AvatarFallback className="text-[9px]">{getInitials(row.user_name)}</AvatarFallback>
-                  </Avatar>
-                  <span className="truncate text-sm font-medium">{row.user_name}</span>
-                  {/* Trophy only for the top-ranked user with a real completion */}
-                  {i === 0 && row.completion_pct !== null && (
-                    <Trophy className="size-3.5 shrink-0 text-amber-500" />
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="text-right tabular-nums">{row.sessions_count}</TableCell>
-              <TableCell className="text-right tabular-nums">{row.items_total}</TableCell>
-              <TableCell className="text-right tabular-nums">{row.done}</TableCell>
-              <TableCell className="text-right tabular-nums">{row.partial}</TableCell>
-              <TableCell className="text-right tabular-nums">{row.not_done}</TableCell>
-              <TableCell className="hidden text-right tabular-nums text-muted-foreground md:table-cell">
-                {minutesToHuman(row.estimated_minutes_total)}
-              </TableCell>
-              <TableCell>
-                <CompletionBadge pct={row.completion_pct} />
-              </TableCell>
-              <TableCell className="hidden text-muted-foreground lg:table-cell">
-                {row.last_work_date ? formatWorkDate(row.last_work_date) : "—"}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </Table>
   )
 }

@@ -4,10 +4,9 @@
 // shows a success toast; errors are toasted automatically by the interceptor.
 
 import { apiClient } from "@/services/api"
+import { OutdatedServerError } from "../utils/format"
 import type {
   AssignableTask,
-  ByTaskReport,
-  ByTaskReportParams,
   ConfirmSessionPayload,
   CreateItemPayload,
   ExportMonthlyPdfPayload,
@@ -22,9 +21,13 @@ import type {
   SetOutcomePayload,
   StartSessionPayload,
   TodayPayload,
+  UnfinishedReportParams,
+  UnfinishedReportResponse,
   UpdateItemPayload,
   UpsertRatingPayload,
   UserMonthlyRating,
+  UserReport,
+  UserReportParams,
   WorkSession,
   WorkSessionItem,
 } from "../types"
@@ -177,20 +180,39 @@ class WorkSessionService {
 
   // ─── Admin: reports ───────────────────────────────────────────────
 
+  // The report page shows its own error blocks, so these requests opt out of
+  // the interceptor's error toast (empty message) and accept an abort signal.
+
   // GET /work-sessions/admin/reports/overview
-  async overview(params: ReportParams): Promise<OverviewReport> {
+  async overview(params: ReportParams, signal?: AbortSignal): Promise<OverviewReport> {
     const response = await apiClient.get<OverviewReport>(`${ADMIN}/reports/overview`, {
-      params: buildParams(params as unknown as Record<string, unknown>),
-    })
+      params: buildParams({ ...params }),
+      signal,
+      toast: { error: "" },
+    } as never)
+    // Older back-ends answer 200 without the fields this page is built on
+    if (!response.data?.attention) throw new OutdatedServerError()
     return response.data
   }
 
-  // GET /work-sessions/admin/reports/by-task
-  async byTask(params: ByTaskReportParams): Promise<ByTaskReport> {
-    const response = await apiClient.get<ByTaskReport>(`${ADMIN}/reports/by-task`, {
-      params: buildParams(params as unknown as Record<string, unknown>),
-    })
+  // GET /work-sessions/admin/reports/users/{id} — one person's days, items and reasons
+  async userReport(userId: number, params: UserReportParams, signal?: AbortSignal): Promise<UserReport> {
+    const response = await apiClient.get<UserReport>(`${ADMIN}/reports/users/${userId}`, {
+      params: buildParams({ ...params }),
+      signal,
+      toast: { error: "" },
+    } as never)
     return response.data
+  }
+
+  // GET /work-sessions/admin/reports/unfinished — partial / not done items (paginated)
+  async unfinished(params: UnfinishedReportParams, signal?: AbortSignal): Promise<UnfinishedReportResponse> {
+    const raw = (await apiClient.get<unknown>(`${ADMIN}/reports/unfinished`, {
+      params: buildParams({ ...params }),
+      signal,
+      toast: { error: "" },
+    } as never)) as unknown as UnfinishedReportResponse
+    return raw
   }
 
   // POST /work-sessions/admin/reports/export-pdf — downloads a zip of PDFs

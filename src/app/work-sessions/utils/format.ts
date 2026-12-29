@@ -29,6 +29,20 @@ export function formatTime(iso: string | null | undefined): string {
   return isValid(parsed) ? format(parsed, "h:mm a") : "—"
 }
 
+/** ISO-8601 UTC timestamp → "Sep 22, 2026, 3:45 PM" in the given IANA timezone. "–" when empty/invalid. */
+export function formatDateTimeInZone(iso: string | null | undefined, timeZone: string): string {
+  if (!iso) return "–"
+  const parsed = parseISO(iso)
+  if (!isValid(parsed)) return "–"
+  const options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }
+  try {
+    return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(parsed)
+  } catch {
+    // Unknown timezone name — fall back to UTC and say so
+    return `${new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(parsed)} UTC`
+  }
+}
+
 /** (2026, 9) → "September 2026". Month is 1-based like the API. */
 export function monthLabel(year: number, month: number): string {
   return format(new Date(year, month - 1, 1), "MMMM yyyy")
@@ -52,6 +66,9 @@ export function sumEstimatedMinutes(items: Pick<WorkSessionItem, "estimated_minu
 }
 
 // ─── Completion tone ──────────────────────────────────────────────
+
+/** The one accent color of the reports: only for what needs attention */
+export const ATTENTION_TEXT = "text-amber-700 dark:text-amber-400"
 
 export type CompletionTone = "good" | "warn" | "bad" | "none"
 
@@ -78,6 +95,34 @@ export function completionToneClasses(tone: CompletionTone): string {
 }
 
 // ─── Errors ───────────────────────────────────────────────────────
+
+/** The back-end is an older version without the detailed report endpoints/fields. */
+export class OutdatedServerError extends Error {}
+
+const OUTDATED_SERVER_MESSAGE = "This report is not available on the server yet. The back-end needs to be updated."
+
+/** Message for a failed admin report request, by HTTP status. */
+export function reportErrorMessage(err: unknown, notFoundMessage?: string): string {
+  const fallback = "The report could not be loaded. Try again."
+  if (err instanceof OutdatedServerError) return OUTDATED_SERVER_MESSAGE
+  if (!(err instanceof AxiosError)) return fallback
+  switch (err.response?.status) {
+    case 401:
+      return "Your session has expired. Please log in again."
+    case 403:
+      return "You cannot see this report"
+    case 404: {
+      // Laravel answers "The route … could not be found." when the endpoint itself is missing
+      const message = (err.response.data as { message?: string } | undefined)?.message
+      if (message?.startsWith("The route")) return OUTDATED_SERVER_MESSAGE
+      return notFoundMessage ?? fallback
+    }
+    case 422:
+      return extractErrorMessage(err, fallback)
+    default:
+      return fallback
+  }
+}
 
 /** Pulls a user-friendly message out of an Axios error (validation errors first). */
 export function extractErrorMessage(err: unknown, fallback: string): string {
