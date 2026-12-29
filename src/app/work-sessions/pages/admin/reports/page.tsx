@@ -12,19 +12,24 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { usePermissions } from "@/hooks/usePermissions"
 import { NeedsAttentionCard } from "../../../components/needs-attention-card"
 import { PerUserReportTable, type ReportPerson } from "../../../components/per-user-report-table"
+import { ReportDownloadMenu } from "../../../components/report-download-menu"
 import { ReportError } from "../../../components/report-error"
 import { ReportSummary } from "../../../components/report-summary"
-import { UnfinishedReportSection, type UnfinishedFilter } from "../../../components/unfinished-report-section"
+import { UnfinishedFilters } from "../../../components/unfinished-filters"
+import { UnfinishedReportSection } from "../../../components/unfinished-report-section"
 import { UserFilter } from "../../../components/user-filter"
 import { UserReportDialog } from "../../../components/user-report-dialog"
 import { useAdminUsers } from "../../../hooks/useAdminUsers"
 import { useOverviewReport } from "../../../hooks/useOverviewReport"
-import type { OverviewReport, ReportParams, SessionUser } from "../../../types"
+import { useReportProjects } from "../../../hooks/useReportProjects"
+import type { OverviewReport, ReportParams, SessionUser, UnfinishedFilterValues } from "../../../types"
+import { NO_UNFINISHED_FILTERS } from "../../../utils/unfinishedFilters"
+import { MAX_REPORT_USERS } from "../../../utils/userSelection"
 
 /** Server limit on user_ids[] */
-const MAX_USERS = 100
 
 /**
  * Everyone in the report, by name; people with no numbers come last. per_user has only people with counted days,
@@ -67,7 +72,8 @@ export default function WorkSessionReportsPage() {
   const [endDate, setEndDate] = useState(() => format(endOfMonth(new Date()), "yyyy-MM-dd"))
   const [includeOpen, setIncludeOpen] = useState(false)
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([])
-  const [outcome, setOutcome] = useState<UnfinishedFilter>("all")
+  const [tab, setTab] = useState("people")
+  const [unfinishedFilters, setUnfinishedFilters] = useState<UnfinishedFilterValues>(NO_UNFINISHED_FILTERS)
 
   // "YYYY-MM-DD" strings sort like dates
   const filterError =
@@ -82,6 +88,9 @@ export default function WorkSessionReportsPage() {
     [filterError, startDate, endDate, includeOpen, selectedUserIds]
   )
 
+  const { hasRole, hasPermission } = usePermissions()
+  const canExport = hasRole("admin") || hasPermission("export work session reports")
+  const projects = useReportProjects()
   const { users, loading: usersLoading } = useAdminUsers()
   const overview = useOverviewReport(params)
   const people = useMemo(
@@ -94,11 +103,21 @@ export default function WorkSessionReportsPage() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-3xl font-bold tracking-tight">Work Session Reports</h2>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          What each person worked on, and why something was not finished. Click a name to see the details.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-3xl font-bold tracking-tight">Work Session Reports</h2>
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            What each person worked on, and why something was not finished. Click a name to see the details.
+          </p>
+        </div>
+        {canExport && (
+          <ReportDownloadMenu
+            params={params}
+            unfinishedFilters={tab === "unfinished" ? unfinishedFilters : null}
+            users={users}
+            usersLoading={usersLoading}
+          />
+        )}
       </div>
 
       {/* ── Filters ── */}
@@ -130,7 +149,7 @@ export default function WorkSessionReportsPage() {
               loading={usersLoading}
               value={selectedUserIds}
               onApply={setSelectedUserIds}
-              max={MAX_USERS}
+              max={MAX_REPORT_USERS}
             />
           </div>
           <label
@@ -150,7 +169,7 @@ export default function WorkSessionReportsPage() {
 
       {/* ── Report ── */}
       {params && (
-        <Tabs defaultValue="people">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList variant="line" className="mb-4">
             <TabsTrigger value="people">
               <Users />
@@ -181,12 +200,17 @@ export default function WorkSessionReportsPage() {
             )}
           </TabsContent>
 
-          <TabsContent value="unfinished" className="min-w-0">
+          <TabsContent value="unfinished" className="flex min-w-0 flex-col gap-4">
+            <UnfinishedFilters
+              value={unfinishedFilters}
+              onChange={setUnfinishedFilters}
+              projects={projects.projects}
+              projectsLoading={projects.loading}
+            />
             <UnfinishedReportSection
-              key={JSON.stringify([params, outcome])}
+              key={JSON.stringify([params, unfinishedFilters])}
               params={params}
-              outcome={outcome}
-              onOutcomeChange={setOutcome}
+              filters={unfinishedFilters}
               onSelectUser={setOpenUserId}
             />
           </TabsContent>

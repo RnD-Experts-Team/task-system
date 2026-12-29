@@ -34,13 +34,13 @@ export function UnfinishedReportTable({ rows, onSelectUser }: UnfinishedReportTa
         <TableHeader>
           <TableRow>
             <TableHead>Day</TableHead>
-            <TableHead className="min-w-[150px]">Employee</TableHead>
-            <TableHead className="min-w-[180px]">Item</TableHead>
+            <TableHead className="min-w-[130px]">Employee</TableHead>
+            <TableHead className="min-w-[140px]">Item</TableHead>
             <TableHead>Result</TableHead>
-            <TableHead className="min-w-[200px]">Reason</TableHead>
-            <TableHead className="min-w-[120px]">Project</TableHead>
+            <TableHead className="min-w-[160px]">Reason</TableHead>
+            <TableHead className="min-w-[90px]">Project</TableHead>
             <TableHead>Priority</TableHead>
-            <TableHead className="whitespace-normal">Moved to a later day</TableHead>
+            <TableHead className="min-w-[90px] whitespace-normal">Moved to a later day</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

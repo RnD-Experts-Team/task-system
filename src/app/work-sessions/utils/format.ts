@@ -102,8 +102,11 @@ export class OutdatedServerError extends Error {}
 const OUTDATED_SERVER_MESSAGE = "This report is not available on the server yet. The back-end needs to be updated."
 
 /** Message for a failed admin report request, by HTTP status. */
-export function reportErrorMessage(err: unknown, notFoundMessage?: string): string {
-  const fallback = "The report could not be loaded. Try again."
+export function reportErrorMessage(
+  err: unknown,
+  notFoundMessage?: string,
+  fallback = "The report could not be loaded. Try again."
+): string {
   if (err instanceof OutdatedServerError) return OUTDATED_SERVER_MESSAGE
   if (!(err instanceof AxiosError)) return fallback
   switch (err.response?.status) {

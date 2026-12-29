@@ -219,13 +219,14 @@ class ApiClient {
     return response.data;
   }
 
-  async downloadFile(url: string, config?: AxiosRequestConfig): Promise<void> {
+  /** Pass `name` when the server's file name is not readable (cross-origin responses hide it) */
+  async downloadFile(url: string, config?: AxiosRequestConfig, name?: string): Promise<void> {
     const response: AxiosResponse<Blob> = await this.client.get(url, {
       ...config,
       responseType: "blob",
     });
 
-    const filename = await this.resolveDownloadFilename(url, response);
+    const filename = name ?? (await this.resolveDownloadFilename(url, response));
     const blob = new Blob([response.data], {
       type: (response.headers["content-type"] as string | undefined) ?? response.data.type,
     });

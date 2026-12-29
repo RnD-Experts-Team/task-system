@@ -289,8 +289,27 @@ export interface UserReport {
 
 export type UnfinishedOutcome = Extract<ItemOutcome, "partial" | "not_done">
 
-export interface UnfinishedReportParams extends ReportParams {
-  outcome?: UnfinishedOutcome | "all"
+/** Filters of the unfinished list, as selected on the page */
+export interface UnfinishedFilterValues {
+  outcome: UnfinishedOutcome | "all"
+  priority: ItemPriority | "all"
+  project_id: number | "all"
+}
+
+/** GET /projects (only the parts the report filter uses) */
+export interface ReportProject {
+  id: number
+  name: string
+}
+
+/** Params of GET /work-sessions/admin/reports/export-csv; the summary takes no item filters */
+export type ReportCsvParams =
+  | (ReportParams & { type: "summary" })
+  | (ReportParams & { type: "details" } & Partial<Omit<UnfinishedFilterValues, "outcome">> & {
+        outcome?: ItemOutcome | "unfinished"
+      })
+
+export interface UnfinishedReportParams extends ReportParams, Partial<UnfinishedFilterValues> {
   page?: number
   per_page?: number
 }

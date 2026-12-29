@@ -68,7 +68,7 @@ export function ExportMonthlyDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="p-5 sm:max-w-md">
         <DialogHeader>
           <div className="mb-1 flex items-center gap-2">
             <div className="rounded-lg bg-primary/10 p-2">

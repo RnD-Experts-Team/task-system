@@ -3,6 +3,7 @@
 // Mutations pass a { toast: { success } } config so the axios interceptor
 // shows a success toast; errors are toasted automatically by the interceptor.
 
+import { AxiosError } from "axios"
 import { apiClient } from "@/services/api"
 import { OutdatedServerError } from "../utils/format"
 import type {
@@ -12,9 +13,12 @@ import type {
   ExportMonthlyPdfPayload,
   MonthlyRatingRow,
   OverviewReport,
+  Pagination,
   RatingAveragePayload,
   RatingAverageResponse,
+  ReportCsvParams,
   ReportParams,
+  ReportProject,
   SessionListApiResponse,
   SessionListParams,
   SessionUser,
@@ -213,6 +217,43 @@ class WorkSessionService {
       toast: { error: "" },
     } as never)) as unknown as UnfinishedReportResponse
     return raw
+  }
+
+  // GET /projects — names for the project filter. The server sends a fixed 15
+  // per page, so read the first page and then the rest together.
+  async reportProjects(signal?: AbortSignal): Promise<ReportProject[]> {
+    const loadPage = async (page: number) =>
+      (await apiClient.get<ReportProject[]>("/projects", {
+        params: { page },
+        signal,
+        toast: { error: "" },
+      } as never)) as unknown as { data: ReportProject[]; pagination?: Pagination }
+
+    const first = await loadPage(1)
+    const lastPage = first.pagination?.last_page ?? 1
+    const rest = await Promise.all(Array.from({ length: lastPage - 1 }, (_, i) => loadPage(i + 2)))
+    return [first, ...rest].flatMap((page) => page.data).sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  // GET /work-sessions/admin/reports/export-csv — saved byte for byte, so Excel reads Arabic correctly
+  async exportCsv(params: ReportCsvParams): Promise<void> {
+    try {
+      await apiClient.downloadFile(
+        `${ADMIN}/reports/export-csv`,
+        { params: buildParams({ ...params }), toast: { error: "" } } as never,
+        // The browser cannot read the server's file name across origins
+        `work-sessions-${params.type}_${params.start_date}_${params.end_date}.csv`
+      )
+    } catch (err) {
+      // A file request gets its JSON error as a Blob; turn it back into JSON
+      if (err instanceof AxiosError && err.response?.data instanceof Blob) {
+        err.response.data = await err.response.data
+          .text()
+          .then(JSON.parse)
+          .catch(() => null)
+      }
+      throw err
+    }
   }
 
   // POST /work-sessions/admin/reports/export-pdf — downloads a zip of PDFs
